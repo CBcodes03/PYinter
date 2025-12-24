@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Python Online Interpreter</title>
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f4f4;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        .editor, .output {
+            flex: 1;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .editor {
+            background: #1e1e1e;
+            color: white;
+            display: flex;
+            flex-direction: column;
+        }
+
+        textarea {
+            flex: 1;
+            width: 100%;
+            background: #252526;
+            color: #fff;
+            border: none;
+            padding: 12px;
+            resize: none;
+            font-size: 15px;
+            border-radius: 6px;
+        }
+
+        button {
+            margin-top: 10px;
+            padding: 10px;
+            font-size: 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            background: #4caf50;
+            color: white;
+            transition: 0.3s;
+        }
+
+        button:disabled {
+            background: #777;
+            cursor: not-allowed;
+        }
+
+        .output {
+            background: #ffffff;
+            border-left: 2px solid #ddd;
+        }
+
+        #resultBox {
+            white-space: pre-wrap;
+            background: #f0f0f0;
+            border-radius: 6px;
+            padding: 15px;
+            height: 100%;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Left side: Code editor -->
+        <div class="editor">
+            <h2>Write Python Code</h2>
+            <textarea id="codeInput" placeholder="print('Hello, world!')"></textarea>
+            <button id="runBtn" onclick="runCode()">Run</button>
+        </div>
+
+        <!-- Right side: Output -->
+        <div class="output">
+            <h2>Output</h2>
+            <div id="resultBox"></div>
+        </div>
+    </div>
+
+    <script>
+        let result_id = null;
+
+        async function runCode() {
+            const btn = document.getElementById("runBtn");
+            const code = document.getElementById("codeInput").value;
+            const outputBox = document.getElementById("resultBox");
+
+            if (!code.trim()) {
+                outputBox.innerText = "Please write some code first.";
+                return;
+            }
+
+            btn.disabled = true;
+            outputBox.innerText = "Running...";
+
+            try {
+                const response = await fetch("/codes/", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ code })
+                });
+
+                const data = await response.json();
+                result_id = data.request_id;
+
+                poller(result_id);   // ✅ start polling
+
+            } catch (err) {
+                outputBox.innerText = "Error connecting to server.";
+                btn.disabled = false;
+            }
+        }
+
+        const POLL_INTERVAL = 1000;   // 1 sec
+        const MAX_POLL_TIME = 120000; // 2 minutes
+
+        async function poller(request_id, startTime = Date.now()) {
+            if (Date.now() - startTime > MAX_POLL_TIME) {
+                document.getElementById("resultBox").innerText =
+                    "Execution timed out.";
+                document.getElementById("runBtn").disabled = false;
+                return;
+            }
+
+            try {
+                const response = await fetch("/results/", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ request_id })
+                });
+
+                const data = await response.json();
+
+                if (data.status === "ok") {
+                    document.getElementById("resultBox").innerText = data.output;
+                    document.getElementById("runBtn").disabled = false;
+                    return;
+                }
+
+                setTimeout(
+                    () => poller(request_id, startTime),
+                    POLL_INTERVAL
+                );
+
+            } catch (err) {
+                document.getElementById("resultBox").innerText =
+                    "Error while polling.";
+                document.getElementById("runBtn").disabled = false;
+            }
+        }
+
+
+        // TAB indentation
+        const textarea = document.querySelector('#codeInput');
+        textarea.addEventListener('keydown', function(e) {
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                const start = this.selectionStart;
+                const end = this.selectionEnd;
+                this.value =
+                    this.value.substring(0, start) +
+                    "    " +
+                    this.value.substring(end);
+                this.selectionStart = this.selectionEnd = start + 4;
+            }
+        });
+    </script>
+
+</body>
+</html>
