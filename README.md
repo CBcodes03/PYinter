@@ -46,12 +46,20 @@ It allows multiple users to execute Python code concurrently while ensuring isol
 
 ### Prerequisites
 - Docker
-- Docker Compose
 - Python 3.9+
 - RabbitMQ
 - Redis
 
-### Clone the repository
+### ⛴️ Run Redis and RabbitMQ via docker
+```bash
+#redis 
+docker run -d --name redis-container -p 6379:6379 redis
+#RabbitMQ
+docker run -d --name rabbitmq -p 5672:5672 -p 15672:15672 rabbitmq:3-management
+```
+
+### 🧬🧬 Clone the repository
 ```bash
 git clone https://github.com/CBcodes03/pyinter.git
 cd pyinter
+python3 runner.py 

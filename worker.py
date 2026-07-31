@@ -24,25 +24,25 @@ class Worker:
         return self.channel
 
     def execute_task(self, body):
-        """Your actual work logic goes here."""
         body = body.decode("utf-8")
-        data=json.loads(body)
+        data = json.loads(body)
         code = data["code"]
         r_id = data["r_id"]
         cmd = [
             "sh", "-c",
-            "cat > /tmp/code.py << 'EOF'\n" + code + "\nEOF\npython /tmp/code.py"
+            "cat > /tmp/code.py << 'EOF'\n"
+            + code +
+            "\nEOF\n"
+            "timeout 30s python /tmp/code.py"
         ]
-
-        output = self.container.exec_run(
+        exit_code, output = self.container.exec_run(
             cmd=cmd,
             stdout=True,
             stderr=True,
-            timeout=30
         )
-        print("Executed task:", code)
-        print("Output:", output.output.decode())
-        self.redis_client.setex(r_id, 120, output.output.decode())
+        print(exit_code,output.decode())
+        decoded_output = output.decode()
+        self.redis_client.setex(r_id, 30, decoded_output)
         return True
 
     def start_consuming(self):
